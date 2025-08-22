@@ -1,0 +1,71 @@
+MySQL 컨테이너 올리기
+docker run --name mysql-test -e MYSQL_ROOT_PASSWORD=1234 -p 3306:3306 -d mysql:8.0
+
+# 실행 중인 컨테이너 목록 확인
+docker ps
+
+# MySQL 컨테이너 CLI에 접속 (예: 컨테이너 이름이 mysql-container 라고 할 때)
+docker exec -it mysql-test mysql -u root -p
+
+이렇게 해도 됨:
+Docker Desktop GUI에서 해당 컨테이너 -> CLI 버튼을 눌러 접속 후:
+mysql -u root -p
+
+mkdir sequelize-crud
+cd sequelize-crud
+npm init -y
+npm install sequelize@6.19.0 mysql2 express
+
+MySQL은 5.7버전
+docker volume create mysql-data
+docker run --name mysql-test -e MYSQL_ROOT_PASSWORD=1234 -e MYSQL_DATABASE=testdb -p 3306:3306 -v mysql-data:/var/lib/mysql -d mysql:5.7
+
+npm install express-session
+
+Payload
+{"where":"title LIKE '%안녕%' or 1=1 --"}
+{"where":"title LIKE '%df%'"}
+
+
+CVE-2023-25813 (Sequelize SQL Injection) 핵심
+
+원인: sequelize.literal() 과 replacements 를 같이 쓸 때, replacements 값이 SQL에 안전하게 escape되지 않고 그대로 들어가는 경우가 존재
+해결: 6.19.1 이상 버전에서 patch됨 (당신이 쓰는 6.19.0은 취약 버전에 해당)
+
+
+아니 일단 저 시퀄라이즈 설치하려고 다운받은 패키지 소스코드파일이 나도 있을거잖아. 거기서 뭘 봐야될지 그것부터가 모르겠다. 물론 깃허브 블로그 외국자료들 있지만서도
+=>
+어디를 보면 되나(파일/심볼 정확 포인터)
+1) Sequelize#query에서 replacements 주입 지점
+경로(배포물 기준):
+빌드된 node_modules/sequelize/lib/sequelize.js (TS/ES 소스)
+찾을 심볼: Sequelize.prototype.query 안의
+if (options.replacements) { ... }
+Utils.format(...), Utils.formatNamedParameters(...)
+
+맥락: 6.19.0은 최종 SQL 문자열이 만들어진 뒤 :name 토큰을 찾아 일괄 치환합니다. 이 때문에 where 빌더가 만든 SQL 안의 문자열/식별자 등 "파라미터 불가 영역"에도 치환이 들어갈 수 있어 경계가 무너집니다(공식 어드바이저리의 재현 예시).
+
+
+2) 치환 유틸 (컨텍스트 미인지 치환의 근원)
+경로 후보: node_modules/sequelize/lib/sql-string.js 혹은 유틸 경로(버전에 따라 위치 상이)
+찾을 심볼: formatNamedParameters(sql, replacements, dialect), format
+포인트: 6.19.0의 치환기는 토큰을 문자열 치환 방식으로 처리하여, 토큰이 따옴표 내부/식별자/함수 인자 등 어디에 있든 컨텍스트를 구분하지 않음. 커뮤니티 이슈에서도 문제 원인을 formatNamedParameters 단계로 지목합니다.
+
+
+3) WHERE 빌더/리터럴 경로 (문제 트리거 조합)
+경로: node_modules/sequelize/lib/dialects/abstract/query-generator.js 및 관련 where 빌더
+찾을 심볼: where, literal(...)(= 원시 SQL 조각), or(...)
+포인트: 공식 예시처럼 where: or(literal('... :firstName ...'), { lastName }) 형태에서,
+where가 1차로 SQL 문자열을 만들고 -> 그 다음 단계에서 replacements가 일괄 주입됩니다. 이 순서 때문에 literal 내부의 :firstName이 문맥 확인 없이 치환됩니다.
+
+
+4) 패치(6.19.1)에서 바뀐 지점를 diff로 확인
+비교 링크/요지: 6.19.1에서는 치환 흐름에 컨텍스트 인지형 주입기(injectReplacements류)를 추가/변경하여, 파라미터를 허용하는 자리에서만 치환하도록 수정됩니다.(여러 요약/리포트에서 "컨텍스트를 고려한 주입"으로 설명)
+
+참고: CVE/NVD와 GHSA도 "6.19.1에서 수정, replacements와 where를 함께 쓰지 말라"는 운용상 권고를 명시합니다(분석 근거로 인용).
+
+
+Reference
+https://bde574786.tistory.com/m/192
+https://github.com/advisories/GHSA-wrh9-cjv3-2hpw
+https://github.com/sequelize/sequelize/issues/13817

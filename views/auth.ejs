@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login/Register</title>
+</head>
+<body style="font-family:sans-serif;">
+    <h2 style="background:#8dd8ff;padding:10px;">Please login</h2>
+
+    <!-- 로그인 폼 -->
+    <form action="/login" method="post">
+        <p>Username: <input type="text" name="username" required></p>
+        <p>Password: <input type="password" name="password" required></p>
+        <button type="submit">Login</button>
+    </form>
+
+    <hr>
+
+    <!-- 회원가입 폼 -->
+    <form action="/register" method="post">
+        <p>Username: <input type="text" name="username" required></p>
+        <p>Password: <input type="password" name="password" required></p>
+        <button type="submit">Register</button>
+    </form>
+</body>
+</html>

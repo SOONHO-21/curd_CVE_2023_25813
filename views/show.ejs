@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title><%= post.title %></title>
+</head>
+<body>
+  <h1><%= post.title %></h1>
+  <p><%= post.content %></p>
+  <p>작성일: <%= post.createdAt.toLocaleString() %></p>
+
+  <a href="/">목록으로</a> |
+  <a href="/posts/<%= post.id %>/edit">수정</a>
+  <form action="/posts/<%= post.id %>/delete" method="post" style="display:inline;">
+    <button type="submit">삭제</button>
+  </form>
+
+  <hr>
+
+  <!-- 관련 글 정렬 링크 -->
+  <div style="margin:12px 0">
+    <strong>관련 글 정렬:</strong>
+    <a href="/posts/<%= post.id %>?s=id%20DESC">관련글 최신순</a> |
+    <a href="/posts/<%= post.id %>?s=id%20ASC">관련글 오래된순</a>
+  </div>
+
+  <!-- 관련 글 리스트 -->
+  <h3>관련 글</h3>
+  <ul>
+    <% (related || []).forEach(r => { %>
+      <li>
+        <a href="/posts/<%= r.id %>"><%= r.title %></a>
+        (작성일: <%= r.createdAt.toLocaleString() %>)
+      </li>
+    <% }) %>
+    <% if (!related || related.length === 0) { %>
+      <li>관련 글이 없습니다.</li>
+    <% } %>
+  </ul>
+</body>
+</html>

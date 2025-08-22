@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>게시판</title>
+</head>
+<body>
+    <h1>게시판</h1>
+    <div style="margin-bottom:12px">
+        <a href="/posts?s=id%20DESC">최신순</a> |
+        <a href="/posts?s=id%20ASC">오래된순</a>
+    </div>
+    <a href="/new">글쓰기</a>
+    <ul>
+        <% posts.forEach(post => { %>
+            <li>
+            <a href="/posts/<%= post.id %>"><%= post.title %></a>
+            (작성일: <%= post.createdAt.toLocaleString() %>)
+            </li>
+        <% }) %>
+    </ul>
+</body>
+</html>
